@@ -212,3 +212,30 @@ it.each(['*', 'Origin, ACCEPT-ENCODING'])('preserves existing Vary coverage for 
   compressV2Sync('data', { response: { headers } })
   expect(headers.Vary).toBe(vary)
 })
+
+describe.each([decodeResponseV2Sync, decodeResponseV2])('lambda response edge cases %#', (decode) => {
+  it('skips decompression for a HEAD response with representation headers', async () => {
+    const headers = { 'Content-Encoding': 'gzip' }
+    for (const body of [undefined, '']) {
+      const response = { headers, body }
+      expect(await decode(response)).toEqual(response)
+    }
+  })
+
+  it('parses a plain response with an explicit identity coding', async () => {
+    const response = { headers: { 'content-encoding': ' Identity ' }, body: '{"ok":true}' }
+    expect((await decode(response)).body).toEqual({ ok: true })
+  })
+
+  it('unwraps UTF-8 base64 JSON without mutating the invocation result', async () => {
+    const body = Buffer.from('{"name":"Hà"}').toString('base64')
+    const response = { isBase64Encoded: true, headers: { 'CONTENT-TYPE': 'Application/Problem+JSON; charset=UTF-8' }, body }
+    expect((await decode(response)).body).toEqual({ name: 'Hà' })
+    expect(response.body).toBe(body)
+  })
+
+  it('keeps opaque binary payloads encoded even if the base64 looks numeric', async () => {
+    const response = { isBase64Encoded: true, headers: { 'content-type': 'image/png' }, body: '1234' }
+    expect((await decode(response)).body).toBe('1234')
+  })
+})

@@ -27,8 +27,12 @@ pnpm install @namesmt/utils-lambda
 ### Import:
 ```ts
 // ESM
-import { decodeResponse } from '@namesmt/utils-lambda'
+import { decodeResponseV2, decodeResponseV2Sync } from '@namesmt/utils-lambda'
 ```
+
+`decodeResponseV2` and `decodeResponseV2Sync` parse text responses from Lambda invocations. Both handle gzip, Brotli and identity. They skip empty bodies and decode uncompressed base64 only for UTF-8 text, JSON or XML media types. Other uncompressed binary bodies stay encoded.
+
+The returned copy keeps the original headers and `isBase64Encoded` flag for inspection. Use its `body` as the parsed value and the original response for forwarding.
 
 `compressV2` and `compressV2Sync` choose between Brotli and gzip using the quality weights in `acceptEncoding`. Explicit exclusions override wildcards. If neither codec is acceptable, the helpers throw before changing the response. Handle uncompressed responses separately.
 

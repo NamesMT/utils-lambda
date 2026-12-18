@@ -3,7 +3,7 @@ import type { APIGatewayProxyEvent, APIGatewayProxyEventV2, APIGatewayProxyStruc
 import type { InputType } from 'node:zlib'
 import type { PartialDeep, PickDeep } from 'type-fest'
 import type { LambdaRequestEvent } from './types'
-import { Buffer } from 'node:buffer'
+import { Buffer, isUtf8 } from 'node:buffer'
 import { promisify } from 'node:util'
 import { brotliCompress, brotliCompressSync, brotliDecompress, brotliDecompressSync, gunzip, gunzipSync, gzip, gzipSync, constants as zlibConstants } from 'node:zlib'
 import { DetailedError, objectPick } from '@namesmt/utils'
@@ -192,44 +192,46 @@ export function decompressSync(compressedData: string | Buffer, options: { conte
   throw new Error(`Unknown contentEncoding: '${contentEncoding}'`)
 }
 
-/**
- * Helper to decompress and parse the response's body if needed
- * 
- * This is mainly used with {@link decodePayload} for lambda invocation cases, where you need to decode the response body
- */
-export function decodeResponseV2Sync<R extends APIGatewayProxyStructuredResultV2>(response: R): R {
-  const contentEncoding = response.headers?.[encodingKey(response)]?.toString().trim().toLowerCase()
-
-  let responseBody = response.body
-  if (contentEncoding)
-    responseBody = decompressSync(response.body!, { contentEncoding })
-
-  responseBody = destr(responseBody)
-
-  return {
-    ...response,
-    body: responseBody,
-  }
+function responseCoding(response: APIGatewayProxyStructuredResultV2) {
+  const coding = response.headers?.[encodingKey(response)]?.toString().trim().toLowerCase()
+  return coding === 'identity' ? undefined : coding
 }
 
-/**
- * Helper to decompress and parse the response's body if needed
- * 
- * This is mainly used with {@link decodePayload} for lambda invocation cases, where you need to decode the response body
- */
-export async function decodeResponseV2<R extends APIGatewayProxyStructuredResultV2>(response: R): Promise<R> {
-  const contentEncoding = response.headers?.[encodingKey(response)]?.toString().trim().toLowerCase()
+function parseUncompressed<R extends APIGatewayProxyStructuredResultV2>(response: R): R {
+  let body = response.body
+  if (!body)
+    return { ...response }
 
-  let responseBody = response.body
-  if (contentEncoding)
-    responseBody = await decompress(response.body!, { contentEncoding })
-
-  responseBody = destr(responseBody)
-
-  return {
-    ...response,
-    body: responseBody,
+  if (response.isBase64Encoded) {
+    const type = Object.entries(response.headers ?? {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1]
+    const mime = String(type ?? '').split(';', 1)[0].trim().toLowerCase()
+    // A base64 string can itself be valid JSON. Preserve opaque payloads verbatim.
+    if (!mime.startsWith('text/') && !/[/+](?:json|xml)$/.test(mime))
+      return { ...response }
+    const bytes = Buffer.from(body, 'base64')
+    if (!isUtf8(bytes))
+      return { ...response }
+    body = bytes.toString()
   }
+  return { ...response, body: destr(body) }
+}
+
+/** Decode a Lambda text response, retaining the original transport metadata. */
+export function decodeResponseV2Sync<R extends APIGatewayProxyStructuredResultV2>(response: R): R {
+  const contentEncoding = responseCoding(response)
+  if (!contentEncoding || !response.body)
+    return parseUncompressed(response)
+
+  return { ...response, body: destr(decompressSync(response.body, { contentEncoding })) }
+}
+
+/** Async equivalent of {@link decodeResponseV2Sync}. */
+export async function decodeResponseV2<R extends APIGatewayProxyStructuredResultV2>(response: R): Promise<R> {
+  const contentEncoding = responseCoding(response)
+  if (!contentEncoding || !response.body)
+    return parseUncompressed(response)
+
+  return { ...response, body: destr(await decompress(response.body, { contentEncoding })) }
 }
 
 /**
