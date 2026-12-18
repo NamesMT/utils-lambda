@@ -121,7 +121,19 @@ function encodingKey(response: APIGatewayProxyStructuredResultV2) {
 function compressedResult(encoding: string, data: Buffer, response?: APIGatewayProxyStructuredResultV2) {
   if (response) {
     response.headers ??= {}
-    response.headers[encodingKey(response)] = encoding
+    const headers = response.headers
+    const keys = Object.keys(headers)
+    const lengthKey = keys.find(key => key.toLowerCase() === 'content-length')
+    // API Gateway decodes the base64 envelope before sending the HTTP body.
+    if (lengthKey)
+      headers[lengthKey] = String(data.byteLength)
+
+    const varyKey = keys.find(key => key.toLowerCase() === 'vary') ?? 'Vary'
+    const vary = String(headers[varyKey] ?? '').trim()
+    if (!vary.split(',').some(field => ['*', 'accept-encoding'].includes(field.trim().toLowerCase())))
+      headers[varyKey] = vary ? `${vary}, Accept-Encoding` : 'Accept-Encoding'
+
+    headers[encodingKey(response)] = encoding
     response.body = data.toString('base64')
     response.isBase64Encoded = true
   }

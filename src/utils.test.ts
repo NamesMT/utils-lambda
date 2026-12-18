@@ -190,8 +190,25 @@ describe('compression negotiation', () => {
 it('reuses a lowercase encoding header and decodes mixed-case values', async () => {
   const response = { headers: { 'content-encoding': 'identity' }, body: '' }
   compressV2Sync('hello', { response, acceptEncoding: 'gzip' })
-  expect(response.headers).toEqual({ 'content-encoding': 'gzip' })
+  expect(response.headers).toEqual({ 'content-encoding': 'gzip', 'Vary': 'Accept-Encoding' })
   response.headers['content-encoding'] = 'GZip'
   expect(decodeResponseV2Sync(response).body).toBe('hello')
   expect((await decodeResponseV2(response)).body).toBe('hello')
+})
+
+it.each([compressV2, compressV2Sync])('updates representation headers after compression %#', async (compress) => {
+  const headers = { 'content-LENGTH': '1024', 'vArY': 'Origin', 'Cache-Control': 'public' }
+  const { data } = await compress('x'.repeat(1024), { response: { headers }, acceptEncoding: 'gzip' })
+  expect(headers).toEqual({
+    'content-LENGTH': String(data.byteLength),
+    'vArY': 'Origin, Accept-Encoding',
+    'Cache-Control': 'public',
+    'Content-Encoding': 'gzip',
+  })
+})
+
+it.each(['*', 'Origin, ACCEPT-ENCODING'])('preserves existing Vary coverage for %s', (vary) => {
+  const headers = { Vary: vary }
+  compressV2Sync('data', { response: { headers } })
+  expect(headers.Vary).toBe(vary)
 })
