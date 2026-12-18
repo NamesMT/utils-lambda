@@ -1,6 +1,43 @@
 # Changelog
 
 
+## v0.1.8
+
+[compare changes](https://github.com/NamesMT/utils-lambda/compare/v0.1.7...v0.1.8)
+
+### 🩹 Fixes
+
+- **release:** Validate canonical versions and order prereleases with semver ([cb40594](https://github.com/NamesMT/utils-lambda/commit/cb40594))
+- **release:** Validate notes before pushing the commit and tag atomically ([8fd9cf6](https://github.com/NamesMT/utils-lambda/commit/8fd9cf6))
+- Negotiate compression once and respect encoding exclusions and header casing ([0da611b](https://github.com/NamesMT/utils-lambda/commit/0da611b))
+- Keep response length and cache variants correct after compression ([bb2e3ed](https://github.com/NamesMT/utils-lambda/commit/bb2e3ed))
+- Handle empty, identity and opaque Lambda response bodies consistently ([6d364f5](https://github.com/NamesMT/utils-lambda/commit/6d364f5))
+- Rebuild distribution files when packing local tarballs ([f3c4594](https://github.com/NamesMT/utils-lambda/commit/f3c4594))
+- Mark GitHub prereleases and publish them to npm next ([3840e74](https://github.com/NamesMT/utils-lambda/commit/3840e74))
+
+### 📖 Documentation
+
+- Add the working-method, conciseness and user-docs rules ([6d98715](https://github.com/NamesMT/utils-lambda/commit/6d98715))
+- Fix an invented command in AGENTS.md ([dc651b2](https://github.com/NamesMT/utils-lambda/commit/dc651b2))
+- Add the three-tier docs convention ([1745607](https://github.com/NamesMT/utils-lambda/commit/1745607))
+- **agent:** Canonical section names and order, and the method inline ([f292728](https://github.com/NamesMT/utils-lambda/commit/f292728))
+- **agents:** Bound code-comment length, not just its topic ([8a54e4b](https://github.com/NamesMT/utils-lambda/commit/8a54e4b))
+- Re-baseline agent docs onto canonical blocks ([251ba0f](https://github.com/NamesMT/utils-lambda/commit/251ba0f))
+
+### 🏡 Chore
+
+- **devcontainer:** Migrate pnpm store mount to XDG ~/.local/share/pnpm ([18bf1e1](https://github.com/NamesMT/utils-lambda/commit/18bf1e1))
+
+### ✅ Tests
+
+- **release:** Distinguish invalid versions from non-increasing updates ([2ad8ac4](https://github.com/NamesMT/utils-lambda/commit/2ad8ac4))
+
+### ❤️ Contributors
+
+- Trung Dang ([@NamesMT](https://github.com/NamesMT))
+- Codex
+- NamesMT ([@NamesMT](https://github.com/NamesMT))
+
 ## v0.1.7
 
 [compare changes](https://github.com/NamesMT/utils-lambda/compare/v0.1.6...v0.1.7)
