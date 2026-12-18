@@ -6,7 +6,7 @@ import type { LambdaRequestEvent } from './types'
 import { Buffer } from 'node:buffer'
 import { promisify } from 'node:util'
 import { brotliCompress, brotliCompressSync, brotliDecompress, brotliDecompressSync, gunzip, gunzipSync, gzip, gzipSync, constants as zlibConstants } from 'node:zlib'
-import { DetailedError, objectPick, objectSet } from '@namesmt/utils'
+import { DetailedError, objectPick } from '@namesmt/utils'
 import { destr } from 'destr'
 
 /**
@@ -94,70 +94,56 @@ interface CompressOptions {
   acceptEncoding?: string
   level?: number
 }
-/**
- * Compress inputted data, `response` could be passed in to mutate it.
- */
-export async function compressV2(data: InputType, { response, acceptEncoding = '*', level = 1 }: CompressOptions): Promise<{ encoding: string, data: Buffer }> {
-  let result: { encoding: string, data: Buffer } | undefined
 
-  if (acceptEncoding.includes('*') || acceptEncoding.includes('br')) {
-    result = {
-      encoding: 'br',
-      data: await promisify(brotliCompress)(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: level } }),
-    }
+function selectEncoding(header: string): 'br' | 'gzip' {
+  const weights = new Map<string, number>()
+  for (const item of header.toLowerCase().split(',')) {
+    const [name, ...params] = item.split(';').map(part => part.trim())
+    if (name !== 'br' && name !== 'gzip' && name !== '*')
+      continue
+    const match = /^q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.exec(params.join(';'))
+    weights.set(name, params.length ? Number(match?.[1] ?? 0) : 1)
   }
+  const wildcard = weights.get('*') ?? 0
+  const br = weights.get('br') ?? wildcard
+  const gz = weights.get('gzip') ?? wildcard
+  if (!br && !gz)
+    throw new Error(`Unknown 'accept-encoding': '${header}'`)
 
-  if (acceptEncoding.includes('gzip')) {
-    result = {
-      encoding: 'gzip',
-      data: await promisify(gzip)(data, { level }),
-    }
-  }
-
-  if (result) {
-    if (response) {
-      objectSet(response, 'headers.Content-Encoding', result.encoding)
-      response.body = result.data.toString('base64')
-      response.isBase64Encoded = true
-    }
-
-    return result
-  }
-
-  throw new Error(`Unknown 'accept-encoding': '${acceptEncoding}'`)
+  // Preserve gzip on explicit ties and Brotli for a wildcard alone.
+  return gz > br || (gz === br && weights.has('gzip')) ? 'gzip' : 'br'
 }
 
-/**
- * Compress inputted data, `response` could be passed in to help mutate it.
- */
+function encodingKey(response: APIGatewayProxyStructuredResultV2) {
+  return Object.keys(response.headers ?? {}).find(key => key.toLowerCase() === 'content-encoding') ?? 'Content-Encoding'
+}
+
+function compressedResult(encoding: string, data: Buffer, response?: APIGatewayProxyStructuredResultV2) {
+  if (response) {
+    response.headers ??= {}
+    response.headers[encodingKey(response)] = encoding
+    response.body = data.toString('base64')
+    response.isBase64Encoded = true
+  }
+  return { encoding, data }
+}
+
+/** Compress once using the highest-weight supported encoding, optionally updating the response. */
+export async function compressV2(data: InputType, { response, acceptEncoding = '*', level = 1 }: CompressOptions): Promise<{ encoding: string, data: Buffer }> {
+  const encoding = selectEncoding(acceptEncoding)
+  const compressed = encoding === 'br'
+    ? await promisify(brotliCompress)(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: level } })
+    : await promisify(gzip)(data, { level })
+  return compressedResult(encoding, compressed, response)
+}
+
+/** Synchronous equivalent of compressV2. */
 export function compressV2Sync(data: InputType, { response, acceptEncoding = '*', level = 1 }: CompressOptions): { encoding: string, data: Buffer } {
-  let result: { encoding: string, data: Buffer } | undefined
-
-  if (acceptEncoding.includes('*') || acceptEncoding.includes('br')) {
-    result = {
-      encoding: 'br',
-      data: brotliCompressSync(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: level } }),
-    }
-  }
-
-  if (acceptEncoding.includes('gzip')) {
-    result = {
-      encoding: 'gzip',
-      data: gzipSync(data, { level }),
-    }
-  }
-
-  if (result) {
-    if (response) {
-      objectSet(response, 'headers.Content-Encoding', result.encoding)
-      response.body = result.data.toString('base64')
-      response.isBase64Encoded = true
-    }
-
-    return result
-  }
-
-  throw new Error(`Unknown 'accept-encoding': '${acceptEncoding}'`)
+  const encoding = selectEncoding(acceptEncoding)
+  const compressed = encoding === 'br'
+    ? brotliCompressSync(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: level } })
+    : gzipSync(data, { level })
+  return compressedResult(encoding, compressed, response)
 }
 
 export async function decompress(compressedData: string | Buffer, options: { contentEncoding: string }): Promise<string> {
@@ -200,7 +186,7 @@ export function decompressSync(compressedData: string | Buffer, options: { conte
  * This is mainly used with {@link decodePayload} for lambda invocation cases, where you need to decode the response body
  */
 export function decodeResponseV2Sync<R extends APIGatewayProxyStructuredResultV2>(response: R): R {
-  const contentEncoding = response.headers?.['Content-Encoding'] as string | undefined
+  const contentEncoding = response.headers?.[encodingKey(response)]?.toString().trim().toLowerCase()
 
   let responseBody = response.body
   if (contentEncoding)
@@ -220,7 +206,7 @@ export function decodeResponseV2Sync<R extends APIGatewayProxyStructuredResultV2
  * This is mainly used with {@link decodePayload} for lambda invocation cases, where you need to decode the response body
  */
 export async function decodeResponseV2<R extends APIGatewayProxyStructuredResultV2>(response: R): Promise<R> {
-  const contentEncoding = response.headers?.['Content-Encoding'] as string | undefined
+  const contentEncoding = response.headers?.[encodingKey(response)]?.toString().trim().toLowerCase()
 
   let responseBody = response.body
   if (contentEncoding)

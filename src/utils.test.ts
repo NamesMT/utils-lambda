@@ -163,3 +163,35 @@ describe('decodeResponseV2 / decodeResponseV2Sync', () => {
     expect(decoded.body).toEqual({ ok: true })
   })
 })
+
+describe('compression negotiation', () => {
+  it.each([
+    ['gzip, br;q=0', 'gzip'],
+    ['br, gzip;q=0.2', 'br'],
+    ['gzip;q=0, *;q=1', 'br'],
+    ['BR;q=0.1, GZip; Q=0.8', 'gzip'],
+    ['br, gzip', 'gzip'],
+    ['*', 'br'],
+  ])('selects a supported encoding for %s', async (acceptEncoding, expected) => {
+    const sync = compressV2Sync('test', { acceptEncoding })
+    const asyncResult = await compressV2('test', { acceptEncoding })
+    for (const result of [sync, asyncResult]) {
+      expect(result.encoding).toBe(expected)
+      expect(decompressSync(result.data, { contentEncoding: expected })).toBe('test')
+    }
+  })
+
+  it.each(['gzip;q=0, br;q=0', 'bravo', 'gzip;q=2', 'gzip;q=0, br;q=0, *'])('refuses %s', async (acceptEncoding) => {
+    expect(() => compressV2Sync('test', { acceptEncoding })).toThrow('accept-encoding')
+    await expect(compressV2('test', { acceptEncoding })).rejects.toThrow('accept-encoding')
+  })
+})
+
+it('reuses a lowercase encoding header and decodes mixed-case values', async () => {
+  const response = { headers: { 'content-encoding': 'identity' }, body: '' }
+  compressV2Sync('hello', { response, acceptEncoding: 'gzip' })
+  expect(response.headers).toEqual({ 'content-encoding': 'gzip' })
+  response.headers['content-encoding'] = 'GZip'
+  expect(decodeResponseV2Sync(response).body).toBe('hello')
+  expect((await decodeResponseV2(response)).body).toBe('hello')
+})

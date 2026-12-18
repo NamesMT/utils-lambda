@@ -30,6 +30,8 @@ pnpm install @namesmt/utils-lambda
 import { decodeResponse } from '@namesmt/utils-lambda'
 ```
 
+`compressV2` and `compressV2Sync` choose between Brotli and gzip using the quality weights in `acceptEncoding`. Explicit exclusions override wildcards. If neither codec is acceptable, the helpers throw before changing the response. Handle uncompressed responses separately.
+
 ## Roadmap
 - [ ] Become the legendary 10000x developer
 
