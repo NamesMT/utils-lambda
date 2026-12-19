@@ -30,7 +30,7 @@ pnpm install @namesmt/utils-lambda
 import { decodeResponseV2, decodeResponseV2Sync } from '@namesmt/utils-lambda'
 ```
 
-`decodeResponseV2` and `decodeResponseV2Sync` parse text responses from Lambda invocations. Both handle gzip, Brotli and identity. They skip empty bodies and decode uncompressed base64 only for UTF-8 text, JSON or XML media types. Other uncompressed binary bodies stay encoded.
+`decodeResponseV2` and `decodeResponseV2Sync` parse text responses from Lambda invocations. Both handle gzip, Brotli and identity. They skip empty bodies and decode uncompressed base64 only for UTF-8 text, JSON or XML media types. Both decoders preserve encoded bodies for binary media types and invalid UTF-8. Compressed responses without a media type retain the legacy UTF-8 fallback.
 
 The returned copy keeps the original headers and `isBase64Encoded` flag for inspection. Use its `body` as the parsed value and the original response for forwarding.
 

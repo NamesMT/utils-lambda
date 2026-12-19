@@ -239,3 +239,18 @@ describe.each([decodeResponseV2Sync, decodeResponseV2])('lambda response edge ca
     expect((await decode(response)).body).toBe('1234')
   })
 })
+
+describe.each(['br', 'gzip'])('compressed Lambda response (%s)', (acceptEncoding) => {
+  it.each([
+    ['image/png', Buffer.from('1234')],
+    ['application/octet-stream', Buffer.from('{"ok":true}')],
+    ['text/plain', Buffer.from([0xFF, 0xFE])],
+  ] as const)('preserves opaque %s bytes in both decoders', async (type, bytes) => {
+    const response = { headers: { 'Content-Type': type } }
+    compressV2Sync(bytes, { response, acceptEncoding })
+    const original = structuredClone(response)
+    expect(decodeResponseV2Sync(response)).toEqual(original)
+    expect(await decodeResponseV2(response)).toEqual(original)
+    expect(response).toEqual(original)
+  })
+})

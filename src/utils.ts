@@ -158,38 +158,36 @@ export function compressV2Sync(data: InputType, { response, acceptEncoding = '*'
   return compressedResult(encoding, compressed, response)
 }
 
+const unzip = promisify(gunzip)
+const unbrotli = promisify(brotliDecompress)
+
+function decompressBytes(data: string | Buffer, coding: string, sync: true): Buffer
+function decompressBytes(data: string | Buffer, coding: string, sync: false): Promise<Buffer>
+function decompressBytes(data: string | Buffer, coding: string, sync: boolean): Buffer | Promise<Buffer> {
+  const bytes = typeof data === 'string' ? Buffer.from(data, 'base64') : data
+  if (coding === 'br')
+    return sync ? brotliDecompressSync(bytes) : unbrotli(bytes)
+  if (coding === 'gzip')
+    return sync ? gunzipSync(bytes) : unzip(bytes)
+  throw new Error(`Unknown contentEncoding: '${coding}'`)
+}
+
 export async function decompress(compressedData: string | Buffer, options: { contentEncoding: string }): Promise<string> {
-  const {
-    contentEncoding,
-  } = options
-
-  if (typeof compressedData === 'string')
-    compressedData = Buffer.from(compressedData, 'base64')
-
-  if (contentEncoding === 'br')
-    return (await promisify(brotliDecompress)(compressedData)).toString()
-
-  if (contentEncoding === 'gzip')
-    return (await promisify(gunzip)(compressedData)).toString()
-
-  throw new Error(`Unknown contentEncoding: '${contentEncoding}'`)
+  return (await decompressBytes(compressedData, options.contentEncoding, false)).toString()
 }
 
 export function decompressSync(compressedData: string | Buffer, options: { contentEncoding: string }): string {
-  const {
-    contentEncoding,
-  } = options
+  return decompressBytes(compressedData, options.contentEncoding, true).toString()
+}
 
-  if (typeof compressedData === 'string')
-    compressedData = Buffer.from(compressedData, 'base64')
+function isTextResponse(response: APIGatewayProxyStructuredResultV2, allowMissing: boolean) {
+  const type = Object.entries(response.headers ?? {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1]
+  const mime = String(type ?? '').split(';', 1)[0].trim().toLowerCase()
+  return mime ? mime.startsWith('text/') || /[/+](?:json|xml)$/.test(mime) : allowMissing
+}
 
-  if (contentEncoding === 'br')
-    return brotliDecompressSync(compressedData).toString()
-
-  if (contentEncoding === 'gzip')
-    return gunzipSync(compressedData).toString()
-
-  throw new Error(`Unknown contentEncoding: '${contentEncoding}'`)
+function parseBytes<R extends APIGatewayProxyStructuredResultV2>(response: R, bytes: Buffer): R {
+  return isUtf8(bytes) ? { ...response, body: destr(bytes.toString()) } : { ...response }
 }
 
 function responseCoding(response: APIGatewayProxyStructuredResultV2) {
@@ -198,22 +196,13 @@ function responseCoding(response: APIGatewayProxyStructuredResultV2) {
 }
 
 function parseUncompressed<R extends APIGatewayProxyStructuredResultV2>(response: R): R {
-  let body = response.body
+  const body = response.body
   if (!body)
     return { ...response }
 
-  if (response.isBase64Encoded) {
-    const type = Object.entries(response.headers ?? {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1]
-    const mime = String(type ?? '').split(';', 1)[0].trim().toLowerCase()
-    // A base64 string can itself be valid JSON. Preserve opaque payloads verbatim.
-    if (!mime.startsWith('text/') && !/[/+](?:json|xml)$/.test(mime))
-      return { ...response }
-    const bytes = Buffer.from(body, 'base64')
-    if (!isUtf8(bytes))
-      return { ...response }
-    body = bytes.toString()
-  }
-  return { ...response, body: destr(body) }
+  if (!response.isBase64Encoded)
+    return { ...response, body: destr(body) }
+  return isTextResponse(response, false) ? parseBytes(response, Buffer.from(body, 'base64')) : { ...response }
 }
 
 /** Decode a Lambda text response, retaining the original transport metadata. */
@@ -222,7 +211,9 @@ export function decodeResponseV2Sync<R extends APIGatewayProxyStructuredResultV2
   if (!contentEncoding || !response.body)
     return parseUncompressed(response)
 
-  return { ...response, body: destr(decompressSync(response.body, { contentEncoding })) }
+  if (!isTextResponse(response, true))
+    return { ...response }
+  return parseBytes(response, decompressBytes(response.body, contentEncoding, true))
 }
 
 /** Async equivalent of {@link decodeResponseV2Sync}. */
@@ -231,7 +222,9 @@ export async function decodeResponseV2<R extends APIGatewayProxyStructuredResult
   if (!contentEncoding || !response.body)
     return parseUncompressed(response)
 
-  return { ...response, body: destr(await decompress(response.body, { contentEncoding })) }
+  if (!isTextResponse(response, true))
+    return { ...response }
+  return parseBytes(response, await decompressBytes(response.body, contentEncoding, false))
 }
 
 /**
