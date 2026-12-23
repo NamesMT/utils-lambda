@@ -55,7 +55,13 @@ describe('eventMethodUrl', () => {
     expect(eventMethodUrl(event)).toEqual(['DELETE', '/v1'])
   })
 
+  it('reads a v1 event that also carries rawPath', () => {
+    const event = { rawPath: '/stage/v1', path: '/v1', httpMethod: 'GET', requestContext: { stage: 'prod' } } as unknown as APIGatewayProxyEvent
+    expect(eventMethodUrl(event)).toEqual(['GET', '/v1'])
+  })
+
   it('throws on an invalid event', () => {
+    expect(() => eventMethodUrl({ rawPath: '/x' } as any)).toThrow('Invalid event')
     expect(() => eventMethodUrl({} as any)).toThrow('Invalid event')
   })
 })
