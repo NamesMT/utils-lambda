@@ -89,6 +89,11 @@ export function pickEventContextV2(event: APIGatewayProxyEventV2, options: { min
     : objectPick(event, ['routeKey', 'rawPath', 'rawQueryString', 'headers', 'requestContext', 'isBase64Encoded'])
 }
 
+// The client picks the codec, so a Brotli level (up to 11) must not fail for gzip.
+function gzipOptions(level: number) {
+  return { level: Math.min(level, zlibConstants.Z_BEST_COMPRESSION) }
+}
+
 interface CompressOptions {
   response?: APIGatewayProxyStructuredResultV2
   acceptEncoding?: string
@@ -145,7 +150,7 @@ export async function compressV2(data: InputType, { response, acceptEncoding = '
   const encoding = selectEncoding(acceptEncoding)
   const compressed = encoding === 'br'
     ? await promisify(brotliCompress)(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: level } })
-    : await promisify(gzip)(data, { level })
+    : await promisify(gzip)(data, gzipOptions(level))
   return compressedResult(encoding, compressed, response)
 }
 
@@ -154,7 +159,7 @@ export function compressV2Sync(data: InputType, { response, acceptEncoding = '*'
   const encoding = selectEncoding(acceptEncoding)
   const compressed = encoding === 'br'
     ? brotliCompressSync(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: level } })
-    : gzipSync(data, { level })
+    : gzipSync(data, gzipOptions(level))
   return compressedResult(encoding, compressed, response)
 }
 
