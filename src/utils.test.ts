@@ -87,6 +87,7 @@ describe('pickEventContextV2', () => {
 
   it('picks the minimal context when requested', () => {
     const picked = pickEventContextV2(event, { minimal: true })
+    expect(picked.rawQueryString).toBe('a=1')
     expect(picked.requestContext.http.method).toBe('GET')
   })
 })
