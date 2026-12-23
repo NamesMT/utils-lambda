@@ -34,7 +34,7 @@ import { decodeResponseV2, decodeResponseV2Sync } from '@namesmt/utils-lambda'
 
 The returned copy keeps the original headers and `isBase64Encoded` flag for inspection. Use its `body` as the parsed value and the original response for forwarding.
 
-`compressV2` and `compressV2Sync` choose between Brotli and gzip using the quality weights in `acceptEncoding`. Explicit exclusions override wildcards. If neither codec is acceptable, the helpers throw before changing the response. Handle uncompressed responses separately.
+`compressV2` and `compressV2Sync` choose between Brotli and gzip using the quality weights in `acceptEncoding`. Explicit exclusions override wildcards. If neither codec is acceptable, the helpers throw before changing the response. Handle uncompressed responses separately. Omitting `acceptEncoding` means `*` and selects Brotli, so skip compression when the client sent no `Accept-Encoding` header.
 
 When given a response, both helpers merge `Accept-Encoding` into `Vary` and update any existing `Content-Length` to the compressed byte count. Include `Vary: Accept-Encoding` on the uncompressed variant too if the same URL can serve either representation.
 

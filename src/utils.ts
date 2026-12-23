@@ -51,7 +51,9 @@ export function fakeEventV1(method: string, path: string, spread?: Record<string
 }
 
 /**
- * Get the method and url from a request-based event
+ * Get the method and url from a request-based event.
+ *
+ * VPC Lattice paths include the query string; the other event types leave it out.
  */
 export function eventMethodUrl(event: LambdaRequestEvent): [string, string] {
   // V1 events can carry `rawPath` too; only V2 has `requestContext.http`.
@@ -96,6 +98,10 @@ function gzipOptions(level: number) {
 
 interface CompressOptions {
   response?: APIGatewayProxyStructuredResultV2
+  /**
+   * The request's `Accept-Encoding`. Omitted means `*`, which selects Brotli.
+   * If the client sent no such header, send the response uncompressed instead.
+   */
   acceptEncoding?: string
   level?: number
 }
@@ -233,7 +239,9 @@ export async function decodeResponseV2<R extends APIGatewayProxyStructuredResult
 }
 
 /**
- * Decodes the `Payload` of an AWS SDK `InvokeCommandOutput`
+ * Decodes the `Payload` of an AWS SDK `InvokeCommandOutput`.
+ *
+ * Check `FunctionError` first: a failed invocation puts its error object in the same `Payload`.
  */
 export function decodePayload(payload: Uint8Array | undefined, options: { parse?: boolean } = {}) {
   const {
