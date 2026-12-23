@@ -231,6 +231,14 @@ it.each(['*', 'Origin, ACCEPT-ENCODING'])('preserves existing Vary coverage for 
 })
 
 describe.each([decodeResponseV2Sync, decodeResponseV2])('lambda response edge cases %#', (decode) => {
+  it.each(['application/javascript', 'application/x-www-form-urlencoded', 'application/x-ndjson'])('reads compressed %s', async (type) => {
+    const response = { headers: { 'content-type': type } } as any
+    const { data } = compressV2Sync('a=1&b=2', { response, acceptEncoding: 'gzip' })
+    response.body = data.toString('base64')
+    response.isBase64Encoded = true
+    expect((await decode(response)).body).toBe('a=1&b=2')
+  })
+
   it('skips decompression for a HEAD response with representation headers', async () => {
     const headers = { 'Content-Encoding': 'gzip' }
     for (const body of [undefined, '']) {
