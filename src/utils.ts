@@ -54,7 +54,8 @@ export function fakeEventV1(method: string, path: string, spread?: Record<string
  * Get the method and url from a request-based event
  */
 export function eventMethodUrl(event: LambdaRequestEvent): [string, string] {
-  if ('rawPath' in event) {
+  // V1 events can carry `rawPath` too; only V2 has `requestContext.http`.
+  if ('rawPath' in event && event.requestContext?.http) {
     return [event.requestContext.http.method, event.rawPath]
   }
   else if ('httpMethod' in event) {
