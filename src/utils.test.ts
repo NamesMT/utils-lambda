@@ -175,6 +175,12 @@ describe('decodeResponseV2 / decodeResponseV2Sync', () => {
 })
 
 describe('compression negotiation', () => {
+  it('accepts a Brotli-only level when the client negotiates gzip', async () => {
+    const options = { acceptEncoding: 'gzip', level: 11 }
+    for (const { data } of [compressV2Sync('test', options), await compressV2('test', options)])
+      expect(decompressSync(data, { contentEncoding: 'gzip' })).toBe('test')
+  })
+
   it.each([
     ['gzip, br;q=0', 'gzip'],
     ['br, gzip;q=0.2', 'br'],
