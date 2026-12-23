@@ -119,12 +119,16 @@ describe('compressV2 / compressV2Sync', () => {
 describe('decodePayload', () => {
   it('parses JSON payload by default', () => {
     const payload = Buffer.from('{"a":1}')
-    expect(decodePayload(payload as any)).toEqual({ a: 1 })
+    expect(decodePayload(payload)).toEqual({ a: 1 })
   })
 
   it('returns the raw string when parse is disabled', () => {
     const payload = Buffer.from('{"a":1}')
-    expect(decodePayload(payload as any, { parse: false })).toBe('{"a":1}')
+    expect(decodePayload(payload, { parse: false })).toBe('{"a":1}')
+  })
+
+  it('accepts plain bytes without AWS SDK types', () => {
+    expect(decodePayload(new TextEncoder().encode('{"a":1}'))).toEqual({ a: 1 })
   })
 
   it('throws on empty payload', () => {

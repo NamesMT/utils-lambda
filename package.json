@@ -62,7 +62,6 @@
     "prepack": "pnpm run build 1>&2"
   },
   "dependencies": {
-    "@aws-sdk/client-lambda": "^3.1193.0",
     "@namesmt/utils": "^0.5.21",
     "@types/aws-lambda": "^8.10.165",
     "destr": "^2.0.5",

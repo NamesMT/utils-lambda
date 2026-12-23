@@ -1,4 +1,3 @@
-import type { InvokeCommandOutput } from '@aws-sdk/client-lambda'
 import type { APIGatewayProxyEvent, APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda'
 import type { InputType } from 'node:zlib'
 import type { PartialDeep, PickDeep } from 'type-fest'
@@ -228,9 +227,9 @@ export async function decodeResponseV2<R extends APIGatewayProxyStructuredResult
 }
 
 /**
- * Decodes a lambda {@link InvokeCommandOutput} payload
+ * Decodes the `Payload` of an AWS SDK `InvokeCommandOutput`
  */
-export function decodePayload(payload: InvokeCommandOutput['Payload'], options: { parse?: boolean } = {}) {
+export function decodePayload(payload: Uint8Array | undefined, options: { parse?: boolean } = {}) {
   const {
     parse = true,
   } = options
