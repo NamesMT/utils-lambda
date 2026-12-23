@@ -95,7 +95,7 @@ so the README is the whole user-facing surface. Docs ship with the change, in th
 ## Releasing
 
 Version-first and manual: dispatch **Actions → Release → Run workflow** with the version — that is the only publish path, a pushed tag publishes nothing.
-`release.yml` runs `pnpm run check`, builds, then `npx -y changelogen@latest` bumps `package.json`, writes `CHANGELOG.md`, commits and tags `v<version>`, after which the run pushes, creates the GitHub release and publishes via OIDC trusted publishing.
+`release.yml` runs `pnpm run check`, builds, then `pnpm exec changelogen` bumps `package.json`, writes `CHANGELOG.md`, commits and tags `v<version>`, after which the run pushes, creates the GitHub release and publishes via OIDC trusted publishing.
 `dry-run` skips only the push, GitHub release and npm publish — the changelogen version bump, commit and tag are still created locally.
 One-time trusted-publisher setup is in the README.
 
