@@ -1,6 +1,33 @@
 # Changelog
 
 
+## v0.1.9
+
+[compare changes](https://github.com/NamesMT/utils-lambda/compare/v0.1.8...v0.1.9)
+
+### 🩹 Fixes
+
+- Preserve opaque and non-UTF-8 Lambda bodies across gzip and Brotli decoding ([f48cc85](https://github.com/NamesMT/utils-lambda/commit/f48cc85))
+- Drop the type-only AWS SDK dependency ([2ee6132](https://github.com/NamesMT/utils-lambda/commit/2ee6132))
+- Read method and path from V1 events that carry rawPath ([086b835](https://github.com/NamesMT/utils-lambda/commit/086b835))
+- Cap gzip at level 9 when a higher Brotli level is requested ([0e52439](https://github.com/NamesMT/utils-lambda/commit/0e52439))
+- **types:** Include rawQueryString in the minimal event context ([d655170](https://github.com/NamesMT/utils-lambda/commit/d655170))
+- Parse compressed text of any media type again ([15507e1](https://github.com/NamesMT/utils-lambda/commit/15507e1))
+
+### 📖 Documentation
+
+- Explain missing Accept-Encoding, failed invocations and Lattice paths ([7c18b10](https://github.com/NamesMT/utils-lambda/commit/7c18b10))
+- Remove dead pointers ([ed0f4ac](https://github.com/NamesMT/utils-lambda/commit/ed0f4ac))
+
+### 🤖 CI
+
+- Check npm provenance metadata and support guarded publish-only retries ([d3a12cb](https://github.com/NamesMT/utils-lambda/commit/d3a12cb))
+- Update Node actions and limit checkout credentials to read-only fetches ([3627067](https://github.com/NamesMT/utils-lambda/commit/3627067))
+
+### ❤️ Contributors
+
+- Trung Dang ([@NamesMT](https://github.com/NamesMT))
+
 ## v0.1.8
 
 [compare changes](https://github.com/NamesMT/utils-lambda/compare/v0.1.7...v0.1.8)
