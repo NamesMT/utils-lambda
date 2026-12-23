@@ -194,7 +194,9 @@ export function decompressSync(compressedData: string | Buffer, options: { conte
 function isTextResponse(response: APIGatewayProxyStructuredResultV2, allowMissing: boolean) {
   const type = Object.entries(response.headers ?? {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1]
   const mime = String(type ?? '').split(';', 1)[0].trim().toLowerCase()
-  return mime ? mime.startsWith('text/') || /[/+](?:json|xml)$/.test(mime) : allowMissing
+  if (!mime || mime.startsWith('text/') || /[/+](?:json|xml)$/.test(mime))
+    return !!mime || allowMissing
+  return allowMissing && !/^(?:image|audio|video|font)\/|^application\/(?:octet-stream|pdf|zip)$/.test(mime)
 }
 
 function parseBytes<R extends APIGatewayProxyStructuredResultV2>(response: R, bytes: Buffer): R {

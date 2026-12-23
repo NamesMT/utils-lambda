@@ -30,16 +30,13 @@ pnpm install @namesmt/utils-lambda
 import { decodeResponseV2, decodeResponseV2Sync } from '@namesmt/utils-lambda'
 ```
 
-`decodeResponseV2` and `decodeResponseV2Sync` parse text responses from Lambda invocations. Both handle gzip, Brotli and identity. They skip empty bodies and decode uncompressed base64 only for UTF-8 text, JSON or XML media types. Both decoders preserve encoded bodies for binary media types and invalid UTF-8. Compressed responses without a media type retain the legacy UTF-8 fallback.
+`decodeResponseV2` and `decodeResponseV2Sync` parse text responses from Lambda invocations. Both handle gzip, Brotli and identity. They skip empty bodies and decode uncompressed base64 only for UTF-8 text, JSON or XML media types. Both decoders preserve encoded bodies for binary media types and invalid UTF-8. Compressed responses of any other or missing media type are parsed when they hold valid UTF-8.
 
 The returned copy keeps the original headers and `isBase64Encoded` flag for inspection. Use its `body` as the parsed value and the original response for forwarding.
 
 `compressV2` and `compressV2Sync` choose between Brotli and gzip using the quality weights in `acceptEncoding`. Explicit exclusions override wildcards. If neither codec is acceptable, the helpers throw before changing the response. Handle uncompressed responses separately. Omitting `acceptEncoding` means `*` and selects Brotli, so skip compression when the client sent no `Accept-Encoding` header.
 
 When given a response, both helpers merge `Accept-Encoding` into `Vary` and update any existing `Content-Length` to the compressed byte count. Include `Vary: Accept-Encoding` on the uncompressed variant too if the same URL can serve either representation.
-
-## Roadmap
-- [ ] Become the legendary 10000x developer
 
 ## Releasing
 
